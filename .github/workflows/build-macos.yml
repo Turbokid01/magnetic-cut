@@ -1,0 +1,80 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build macOS .dmg
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: src-tauri/frontend/package-lock.json
+
+      - name: Install system dependencies
+        run: |
+          brew install webkit2gtk-4.1 libappindicator-gtk3 librsvg2
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --locked
+
+      - name: Install frontend dependencies
+        working-directory: ./video-editor/src-tauri/frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: ./video-editor/src-tauri/frontend
+        run: npm run build
+
+      - name: Build Tauri app
+        working-directory: ./video-editor/src-tauri
+        run: cargo tauri build --release
+
+      - name: Find .dmg
+        id: find-dmg
+        run: |
+          DMG_PATH=$(find ./video-editor/src-tauri/target/release/bundle/dmg -name "*.dmg" | head -1)
+          echo "dmg_path=$DMG_PATH" >> $GITHUB_OUTPUT
+          echo "Found DMG: $DMG_PATH"
+
+      - name: Upload .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetic-cut-macos
+          path: ${{ steps.find-dmg.outputs.dmg_path }}
+          retention-days: 30
+
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: ${{ steps.find-dmg.outputs.dmg_path }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
