@@ -47,21 +47,21 @@ jobs:
         run: cargo install tauri-cli --locked
 
       - name: Install frontend dependencies
-        working-directory: ./video-editor/src-tauri/frontend
+        working-directory: video-editor/src-tauri/frontend
         run: npm ci
 
       - name: Build frontend
-        working-directory: ./video-editor/src-tauri/frontend
+        working-directory: video-editor/src-tauri/frontend
         run: npm run build
 
       - name: Build Tauri app
-        working-directory: ./video-editor/src-tauri
+        working-directory: video-editor/src-tauri
         run: cargo tauri build --release
 
       - name: Find .dmg
         id: find-dmg
         run: |
-          DMG_PATH=$(find ./video-editor/src-tauri/target/release/bundle/dmg -name "*.dmg" | head -1)
+          DMG_PATH=$(find video-editor/src-tauri/target/release/bundle/dmg -name "*.dmg" | head -1)
           echo "dmg_path=$DMG_PATH" >> $GITHUB_OUTPUT
           echo "Found DMG: $DMG_PATH"
 
