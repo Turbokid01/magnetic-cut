@@ -39,7 +39,9 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew install webkit2gtk-4.1 libappindicator-gtk3 librsvg2
+          # macOS uses system WebKit, no webkit2gtk needed
+          # libappindicator-gtk3 and librsvg2 are Linux packages
+          # For Tauri on macOS, we just need the default Xcode toolchain
 
       - name: Install Tauri CLI
         run: cargo install tauri-cli --locked
